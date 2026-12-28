@@ -25,7 +25,7 @@ pub fn run() {
     // Init script is now built by window::build_init_script() for consistency
     // across all windows (main and additional)
 
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_log::Builder::default().build())
         .plugin(tauri_plugin_store::Builder::default().build())
         .plugin(tauri_plugin_shell::init())
@@ -34,8 +34,18 @@ pub fn run() {
 .plugin(tauri_plugin_clipboard_manager::init())
 // .plugin(tauri_plugin_deep_link::init()) // Disabled: auth handled in-WebView now
         // Single-instance plugin removed to allow multiple windows
-        .plugin(tauri_plugin_updater::Builder::new().build())
-        .plugin(tauri_plugin_mcp_bridge::init())
+        .plugin(tauri_plugin_updater::Builder::new().build());
+
+    // Dev-only inspection tool. Its WebSocket server has no authentication,
+    // so it must never run in release builds and must stay off the network.
+    #[cfg(debug_assertions)]
+    let builder = builder.plugin(
+        tauri_plugin_mcp_bridge::Builder::new()
+            .bind_address("127.0.0.1")
+            .build(),
+    );
+
+    builder
         .setup(move |app| {
             use std::sync::Arc;
             use tokio::sync::Mutex;
